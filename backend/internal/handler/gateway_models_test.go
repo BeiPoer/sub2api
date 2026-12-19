@@ -196,23 +196,38 @@ func TestGatewayModels_GroupWithoutSchedulableAccountsReturnsEmpty(t *testing.T)
 				},
 			)
 
-			// Repeat the request to verify cached empty lists do not restore defaults.
-			for range 2 {
+			group := &service.Group{ID: groupID, Platform: platform}
+			for _, allowlisted := range []bool{false, true} {
+				if allowlisted {
+					group.ModelAllowlist = service.GroupModelAllowlist{Enabled: true, Models: defaultModelIDsForPlatform(platform)}
+				}
+				// Repeat the request to verify cached empty lists do not restore defaults.
+				for range 2 {
+					rec := httptest.NewRecorder()
+					c, _ := gin.CreateTestContext(rec)
+					c.Request = httptest.NewRequest(http.MethodGet, "/v1/models", nil)
+					c.Set(string(middleware2.ContextKeyAPIKey), &service.APIKey{Group: group})
+
+					h.Models(c)
+
+					require.Equal(t, http.StatusOK, rec.Code)
+
+					var got gatewayModelsResponseForTest
+					require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &got))
+					require.Equal(t, "list", got.Object)
+					require.NotNil(t, got.Data)
+					require.Len(t, got.Data, 0, "allowlisted=%t", allowlisted)
+				}
 				rec := httptest.NewRecorder()
 				c, _ := gin.CreateTestContext(rec)
-				c.Request = httptest.NewRequest(http.MethodGet, "/v1/models", nil)
-				c.Set(string(middleware2.ContextKeyAPIKey), &service.APIKey{
-					Group: &service.Group{ID: groupID, Platform: platform},
-				})
-
-				h.Models(c)
-
+				c.Request = httptest.NewRequest(http.MethodGet, "/models?client_version=0.150.0", nil)
+				c.Set(string(middleware2.ContextKeyAPIKey), &service.APIKey{Group: group})
+				h.CodexModels(c)
 				require.Equal(t, http.StatusOK, rec.Code)
-
-				var got gatewayModelsResponseForTest
-				require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &got))
-				require.Equal(t, "list", got.Object)
-				require.Empty(t, modelIDsForTest(got.Data))
+				var manifest codexModelsResponseForTest
+				require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &manifest))
+				require.NotNil(t, manifest.Models)
+				require.Len(t, manifest.Models, 0, "allowlisted=%t", allowlisted)
 			}
 		})
 	}
@@ -324,7 +339,7 @@ func TestGatewayCodexModels_NonOpenAIGroupsUseMappedModels(t *testing.T) {
 			platform:   service.PlatformAnthropic,
 			model:      "anthropic/claude-sonnet-4-6",
 			efforts:    []string{"low", "medium", "high", "max"},
-			modalities: []string{"text"},
+			modalities: []string{"text", "image"},
 		},
 	}
 

@@ -16,7 +16,7 @@ func TestSimpleModeGroupIsolationModelCatalog(t *testing.T) {
 	repo := newGroupAwareMockRepo([]Account{
 		{ID: 1, Platform: PlatformOpenAI, Status: StatusActive, Schedulable: true,
 			AccountGroups: []AccountGroup{{GroupID: 10}}},
-		{ID: 2, Platform: PlatformOllamaCloud, Status: StatusActive, Schedulable: true,
+		{ID: 2, Platform: PlatformOllamaCloud, Type: AccountTypeAPIKey, Status: StatusActive, Schedulable: true,
 			Extra: map[string]any{OllamaCloudAllowedModelsExtraKey: []any{"qwen3:32b"}}},
 	})
 	svc := &GatewayService{accountRepo: repo, cfg: &config.Config{
